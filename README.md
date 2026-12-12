@@ -26,7 +26,7 @@ An AI-powered real-time security monitoring system that detects anomalies in IoT
 ### Isolation Forest
 - Unsupervised outlier detection on 9 network features
 - Detects: port scans, DDoS, data exfiltration, device malfunctions
-- Achieves 99% F1-score on test set
+- 99% F1-score on a held-out set of simulated traffic (from `data_ingestion/iot_simulator.py`)
 
 ### LSTM Autoencoder
 - Time-series reconstruction error detection
@@ -116,7 +116,7 @@ npm install && npm start
 
 ## 👤 Author
 
-**Pravin**
+**Pravin Kumar Mahato**
 - Email: [kumar02pravin@gmail.com](mailto:kumar02pravin@gmail.com)
 - GitHub: [@piku020505](https://github.com/piku020505)
 
