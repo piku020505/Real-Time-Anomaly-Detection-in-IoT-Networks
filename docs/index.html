@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT anomaly detection: live in your browser</title>
+<meta name="description" content="Six simulated smart-home devices stream traffic, with attacks mixed in, and the project's trained Isolation Forest scores every record live in the browser.">
+<meta name="author" content="Pravin Kumar Mahato">
+<style>
+  :root{--bg:#05080d;--panel:#0b121b;--line:#1a2633;--ink:#d7e3ee;--mute:#6f8396;--cyan:#38d6e8;--green:#3ddc84;--red:#ff5d5d;--amber:#ffc24b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 40px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:14px}
+  h1{margin:0;font-size:22px;color:#fff;font-family:ui-sans-serif,system-ui}
+  h1 span{color:var(--cyan)}
+  header p{margin:4px 0 0;color:var(--mute);max-width:720px;font-family:ui-sans-serif,system-ui}
+  .ctl{display:flex;gap:8px;align-items:center}
+  .ctl button{background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer}
+  .ctl button.on{border-color:var(--cyan);color:var(--cyan)}
+  .live{display:inline-flex;align-items:center;gap:6px;color:var(--green);font-size:12px}
+  .live i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:p 1.2s infinite}
+  .live.off{color:var(--mute)} .live.off i{background:var(--mute);box-shadow:none;animation:none}
+  @keyframes p{50%{opacity:.3}}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:16px 0}
+  @media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}}
+  .k{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .k small{color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .k b{display:block;font-size:24px;color:#fff}
+  .grid{display:grid;grid-template-columns:1.35fr 1fr;gap:12px}
+  @media (max-width:980px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+  .panel h2{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.1em;margin:0 0 10px;font-weight:600}
+  .devices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  @media (max-width:600px){.devices{grid-template-columns:1fr 1fr}}
+  .dev{border:1px solid var(--line);border-radius:6px;padding:8px 10px;transition:border-color .2s,background .2s}
+  .dev.hit{border-color:var(--red);background:#2a0e12}
+  .dev b{color:#fff;font-size:13px}
+  .dev small{display:block;color:var(--mute);font-size:11px}
+  .dev .s{margin-top:6px;height:4px;background:#13202c;border-radius:2px;overflow:hidden}
+  .dev .s i{display:block;height:100%;background:var(--cyan)}
+  .dev .r{font-size:11px;margin-top:4px;color:var(--mute)}
+  canvas{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  td:first-child,th:first-child{text-align:left}
+  th{color:var(--mute);font-weight:500}
+  .tag{padding:1px 6px;border-radius:3px;font-size:11px}
+  .t-n{background:#12301f;color:var(--green)} .t-a{background:#3a1116;color:var(--red)}
+  .flag{color:var(--red);font-weight:700} .ok{color:var(--mute)}
+  .cm{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;font-size:12px;align-items:center}
+  .cm div{padding:8px;border-radius:5px;text-align:center}
+  .cm .h{color:var(--mute);background:none;padding:2px}
+  .cm b{display:block;font-size:20px;color:#fff}
+  .find{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+  @media (max-width:900px){.find{grid-template-columns:1fr}}
+  .find .panel p{font-family:ui-sans-serif,system-ui;color:#b6c4d1;margin:6px 0 0}
+  .big{font-size:30px;color:#fff;font-family:ui-sans-serif,system-ui;font-weight:700}
+  .about{margin-top:18px;color:var(--mute);font-family:ui-sans-serif,system-ui;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media (max-width:900px){.about{grid-template-columns:1fr}}
+  .about h3{color:#fff;font-size:15px;margin:0 0 4px}
+  a{color:var(--cyan)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>IoT traffic, <span>scored live</span></h1>
+      <p>Six simulated smart-home devices send traffic every half second, with port scans, DDoS, data exfiltration and device faults mixed in about 8% of the time. The project's Isolation Forest, trained by <code>train_model.py</code> and exported to this page, scores every record in your browser.</p>
+    </div>
+    <div class="ctl">
+      <span class="live" id="live"><i></i>LIVE</span>
+      <button id="pause">Pause</button>
+      <button id="fast">Fast-forward ×20</button>
+      <button id="reset">Reset</button>
+    </div>
+  </header>
+
+  <div class="kpis">
+    <div class="k"><small>Records scored</small><b id="kN">0</b></div>
+    <div class="k"><small>Real attacks</small><b id="kA">0</b></div>
+    <div class="k"><small>Flagged</small><b id="kF">0</b></div>
+    <div class="k"><small>Attacks caught</small><b id="kR">–</b></div>
+    <div class="k"><small>Flags that were real</small><b id="kP">–</b></div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="panel"><h2>Devices · normal records wrongly flagged</h2><div class="devices" id="devs"></div></div>
+      <div class="panel" style="margin-top:12px"><h2>Anomaly score · last 120 records (above the line = flagged)</h2><canvas id="spark" width="1300" height="300"></canvas><p style="margin:6px 0 0;color:var(--mute);font-size:12px">Cyan: normal, passed. Red: attack, caught. Amber: a false alarm or a missed attack.</p></div>
+    </div>
+    <div>
+      <div class="panel"><h2>Live feed</h2><table id="feed"><thead><tr><th>Device</th><th>Truth</th><th>Pkt</th><th>Freq</th><th>KB out</th><th>Lat ms</th><th>Score</th><th>Model</th></tr></thead><tbody></tbody></table></div>
+      <div class="panel" style="margin-top:12px"><h2>Confusion matrix (so far)</h2>
+        <div class="cm"><div class="h"></div><div class="h">Model: normal</div><div class="h">Model: anomaly</div>
+          <div class="h">Truth: normal</div><div style="background:#0f2418"><b id="tn">0</b>correct</div><div style="background:#2d1a10"><b id="fp">0</b>false alarm</div>
+          <div class="h">Truth: attack</div><div style="background:#2a0e12"><b id="fn">0</b>missed</div><div style="background:#0f2418"><b id="tp">0</b>caught</div></div>
+        <table style="margin-top:10px" id="byAtk"></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="find">
+    <div class="panel"><h2>On its own test set</h2><div class="big">F1 0.987</div><p>Held-out 20% of the training data: 100% of anomalies caught, 97.5% of flags correct. That's the "99%" figure in the README.</p></div>
+    <div class="panel"><h2>On the project's own device simulator</h2><div class="big" style="color:var(--amber)">F1 0.53</div><p>Replaying 3,000 records from <code>iot_simulator.py</code> offline: 60% of normal camera traffic and 12% of normal smart-lock traffic get flagged.</p></div>
+    <div class="panel"><h2>Why, and the fix</h2><p>The training data draws every "normal" device from one distribution (300-byte packets, 5 per second). Real cameras send 1,400-byte packets 30 times a second, so the model calls them attacks. Training per device type, or on the simulator's own normal traffic, is the next step.</p></div>
+  </div>
+
+  <div class="about">
+    <div><h3>What runs here</h3>The traffic generator is a JavaScript port of <code>backend/data_ingestion/iot_simulator.py</code>. The Isolation Forest (200 trees, contamination 0.15, seed 42) and its scaler are the exact model the repo trains, exported to JSON; scores match scikit-learn's to four decimals. The LSTM autoencoder half of the ensemble needs TensorFlow, so this page shows the Isolation Forest only.</div>
+    <div><h3>The full system</h3>Kafka carries device traffic to a detector that runs Isolation Forest plus an LSTM autoencoder (0.6 / 0.4 ensemble), writes to InfluxDB, and streams to a React dashboard over WebSockets via FastAPI. All in Docker Compose. <a href="https://github.com/piku020505/Real-Time-Anomaly-Detection-in-IoT-Networks">Code on GitHub</a>.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+var FEATURES=["packet_size","frequency","bytes_sent","bytes_recv","latency_ms","rssi_dbm","cpu_percent","memory_percent","port"];
+var DEVICES=[{id:"thermostat_01",type:"thermostat"},{id:"camera_01",type:"ip_camera"},{id:"lock_01",type:"smart_lock"},{id:"sensor_01",type:"motion_sensor"},{id:"hub_01",type:"gateway"},{id:"meter_01",type:"power_meter"}];
+var ATTACKS=["port_scan","data_exfiltration","ddos","device_malfunction"];
+var M=null;
+function gauss(m,s){ var u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return m+s*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function rint(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+function uni(a,b){ return a+Math.random()*(b-a); }
+function normal(d){
+  var base={thermostat:[gauss(128,20),gauss(1,0.2),1883],ip_camera:[gauss(1400,100),gauss(30,5),554],smart_lock:[gauss(64,10),gauss(0.1,0.05),8883],motion_sensor:[gauss(32,5),gauss(0.5,0.1),1883],gateway:[gauss(512,80),gauss(10,2),443],power_meter:[gauss(64,8),gauss(1,0.3),502]}[d.type];
+  return {device_id:d.id,device_type:d.type,packet_size:Math.max(1,+base[0].toFixed(2)),frequency:Math.max(0.01,+base[1].toFixed(4)),port:base[2],bytes_sent:rint(100,5000),bytes_recv:rint(50,2000),latency_ms:+gauss(20,5).toFixed(2),rssi_dbm:rint(-70,-40),cpu_percent:+gauss(15,5).toFixed(1),memory_percent:+gauss(40,10).toFixed(1),label:"normal"};
+}
+function anomalous(d,a){
+  var r=normal(d); r.label=a;
+  if(a==="port_scan"){ r.port=rint(1,65535); r.frequency=uni(50,200); }
+  else if(a==="data_exfiltration"){ r.bytes_sent=rint(500000,5000000); r.port=[21,22,3389][rint(0,2)]; }
+  else if(a==="ddos"){ r.frequency=uni(200,500); r.latency_ms=uni(500,2000); }
+  else { r.cpu_percent=uni(90,100); r.latency_ms=uni(300,1000); }
+  return r;
+}
+function cAvg(n){ if(n<=1) return 0; if(n===2) return 1; return 2*(Math.log(n-1)+0.5772156649015329)-2*(n-1)/n; }
+function isoScore(raw){
+  var x=raw.map(function(v,i){return (v-M.mean[i])/M.scale[i];}), tot=0;
+  for(var t=0;t<M.trees.length;t++){ var T=M.trees[t], node=0, d=0; while(T.l[node]!==-1){ node = x[T.f[node]]<=T.th[node] ? T.l[node] : T.r[node]; d++; } tot+=d+cAvg(T.n[node]); }
+  return -Math.pow(2,-(tot/M.trees.length)/cAvg(M.max_samples));
+}
+var S, recent, feed, paused=false, fast=false, timer=null;
+function reset(){ S={n:0,a:0,f:0,tp:0,fp:0,fn:0,tn:0,dev:{},atk:{}}; DEVICES.forEach(function(d){ S.dev[d.id]={norm:0,fa:0,last:0,hit:false}; }); ATTACKS.forEach(function(a){ S.atk[a]={n:0,c:0}; }); recent=[]; feed=[]; render(); }
+function tick(){
+  DEVICES.forEach(function(d){
+    var r=Math.random()<0.08? anomalous(d,ATTACKS[rint(0,3)]) : normal(d);
+    var s=isoScore(FEATURES.map(function(f){return r[f];})), flag=s<M.offset, atk=r.label!=='normal';
+    // anomaly strength shown as the repo's detector does: -score_samples
+    r.score=-s; r.flag=flag;
+    S.n++; if(atk) S.a++; if(flag) S.f++;
+    if(atk&&flag) S.tp++; else if(atk) S.fn++; else if(flag) S.fp++; else S.tn++;
+    var dv=S.dev[d.id]; dv.last=-s; dv.hit=flag; if(!atk){ dv.norm++; if(flag) dv.fa++; }
+    if(atk){ S.atk[r.label].n++; if(flag) S.atk[r.label].c++; }
+    recent.push(r); if(recent.length>120) recent.shift();
+    feed.unshift(r); if(feed.length>12) feed.pop();
+  });
+}
+function pct(a,b){ return b? Math.round(a/b*100)+'%':'–'; }
+function render(){
+  $('kN').textContent=S.n.toLocaleString(); $('kA').textContent=S.a.toLocaleString(); $('kF').textContent=S.f.toLocaleString();
+  $('kR').textContent=pct(S.tp,S.tp+S.fn); $('kP').textContent=pct(S.tp,S.tp+S.fp);
+  $('tn').textContent=S.tn; $('fp').textContent=S.fp; $('fn').textContent=S.fn; $('tp').textContent=S.tp;
+  $('devs').innerHTML=DEVICES.map(function(d){ var v=S.dev[d.id], r=v.norm?v.fa/v.norm:0; return '<div class="dev'+(v.hit?' hit':'')+'"><b>'+d.id+'</b><small>'+d.type.replace('_',' ')+'</small><div class="s"><i style="width:'+Math.min(100,v.last/0.8*100)+'%;background:'+(v.hit?'var(--red)':'var(--cyan)')+'"></i></div><div class="r">false alarms: <span style="color:'+(r>0.1?'var(--amber)':'var(--ink)')+'">'+pct(v.fa,v.norm)+'</span> of '+v.norm+'</div></div>'; }).join('');
+  $('feed').querySelector('tbody').innerHTML=feed.map(function(r){ return '<tr><td>'+r.device_id+'</td><td><span class="tag '+(r.label==='normal'?'t-n':'t-a')+'">'+r.label.replace('_',' ')+'</span></td><td>'+Math.round(r.packet_size)+'</td><td>'+r.frequency.toFixed(1)+'</td><td>'+(r.bytes_sent/1000).toFixed(1)+'</td><td>'+Math.round(r.latency_ms)+'</td><td>'+r.score.toFixed(3)+'</td><td class="'+(r.flag?'flag':'ok')+'">'+(r.flag?'ANOMALY':'ok')+'</td></tr>'; }).join('');
+  $('byAtk').innerHTML='<thead><tr><th>Attack type</th><th>Seen</th><th>Caught</th></tr></thead><tbody>'+ATTACKS.map(function(a){ var x=S.atk[a]; return '<tr><td>'+a.replace('_',' ')+'</td><td>'+x.n+'</td><td>'+pct(x.c,x.n)+'</td></tr>'; }).join('')+'</tbody>';
+  spark();
+}
+function spark(){
+  var c=$('spark'), x=c.getContext('2d'), W=c.width, H=c.height; x.clearRect(0,0,W,H);
+  var lo=0.35, hi=0.8, th=-M.offset; function Y(v){ return H-10-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*(H-20); }
+  x.strokeStyle='#ff5d5d88'; x.setLineDash([10,8]); x.lineWidth=2; x.beginPath(); x.moveTo(0,Y(th)); x.lineTo(W,Y(th)); x.stroke(); x.setLineDash([]);
+  x.fillStyle='#6f8396'; x.font='20px ui-monospace,monospace'; x.fillText('threshold '+th.toFixed(3),10,Y(th)-8);
+  var bw=W/120; recent.forEach(function(r,i){ var y=Y(r.score); x.fillStyle=r.label!=='normal'?(r.flag?'#ff5d5d':'#ffc24b'):(r.flag?'#ffc24b':'#38d6e8'); x.fillRect(i*bw+1,y,bw-2,H-10-y); });
+  
+}
+function loop(){ if(!paused){ for(var i=0;i<(fast?20:1);i++) tick(); render(); } }
+$('pause').onclick=function(){ paused=!paused; this.textContent=paused?'Resume':'Pause'; $('live').className='live'+(paused?' off':''); };
+$('fast').onclick=function(){ fast=!fast; this.classList.toggle('on',fast); };
+$('reset').onclick=reset;
+fetch('model.json').then(function(r){return r.json();}).then(function(m){ M=m; reset(); timer=setInterval(loop,500); });
+})();
+</script>
+</body>
+</html>
