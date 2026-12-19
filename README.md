@@ -1,5 +1,7 @@
 # 🛡️ Real-Time Anomaly Detection in IoT Networks
 
+**Live demo:** [piku020505.github.io/Real-Time-Anomaly-Detection-in-IoT-Networks](https://piku020505.github.io/Real-Time-Anomaly-Detection-in-IoT-Networks/) streams simulated device traffic and scores it with the trained Isolation Forest in your browser.
+
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.21-orange?logo=tensorflow)
 ![React](https://img.shields.io/badge/React-18-61dafb?logo=react)
@@ -26,7 +28,8 @@ An AI-powered real-time security monitoring system that detects anomalies in IoT
 ### Isolation Forest
 - Unsupervised outlier detection on 9 network features
 - Detects: port scans, DDoS, data exfiltration, device malfunctions
-- 99% F1-score on a held-out set of simulated traffic (from `data_ingestion/iot_simulator.py`)
+- F1 0.987 on a held-out 20% of the training data (generated in `ml/train_model.py`)
+- On traffic from `data_ingestion/iot_simulator.py` it drops to about F1 0.53: normal camera traffic (1,400-byte packets, ~30/s) sits outside the single "normal" profile the model was trained on, so 60% of it gets flagged. Training per device type is the planned fix.
 
 ### LSTM Autoencoder
 - Time-series reconstruction error detection
