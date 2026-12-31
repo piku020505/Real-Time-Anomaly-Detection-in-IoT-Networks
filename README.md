@@ -1,6 +1,8 @@
 # 🛡️ Real-Time Anomaly Detection in IoT Networks
 
-**Live demo:** [piku020505.github.io/Real-Time-Anomaly-Detection-in-IoT-Networks](https://piku020505.github.io/Real-Time-Anomaly-Detection-in-IoT-Networks/) streams simulated device traffic and scores it with the trained Isolation Forest in your browser.
+[![ODD, with a blue-yolked fried egg as the O](images/cover-2027.jpg)](https://piku020505.github.io/Real-Time-Anomaly-Detection-in-IoT-Networks/)
+
+**Live demo:** [piku020505.github.io/Real-Time-Anomaly-Detection-in-IoT-Networks](https://piku020505.github.io/Real-Time-Anomaly-Detection-in-IoT-Networks/) shows which devices set off false alarms and why. The live run with the trained Isolation Forest is at [/previous.html](https://piku020505.github.io/Real-Time-Anomaly-Detection-in-IoT-Networks/previous.html).
 
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.21-orange?logo=tensorflow)
